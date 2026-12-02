@@ -13,7 +13,7 @@
   - `src-tauri/`：**独立 workspace**（保持自身 target/ 与 CI 产物路径），Tauri 2 + WebView2 + tokio，前端在 `src-tauri/ui/`（login.html/css/js）。
 - 目录职责：
   - `cli/`：CLI 专属——引擎（`engine.rs` 进程监管+CDP 会话+看门狗+分级恢复）、`cdp.rs`、`ws.rs`、`report_server.rs`（控制页/健康检查）、`config.rs`、`logger.rs`；另有 Dockerfile、install.sh、control_page.html、`tests/`（Python/JS/Shell 端到端脚本）、`docs/`。
-  - `shared/`：双端共享 crate（唯一源）——`platform.rs` 平台预设（移动/联通）、`keepalive.rs` 注入脚本构建器（`include_str!` 内嵌 `shared/keepalive.inject.js`）；含共用文档 `shared/docs/`。
+  - `shared/`：双端共享 crate（唯一源）——`platform.rs` 平台预设（移动/联通/挂机节点 tianyi/migu/starrail/custom，挂机节点走通用保活）、`keepalive.rs` 注入脚本构建器（`include_str!` 内嵌 `shared/keepalive.inject.js`）；含共用文档 `shared/docs/`。
   - `src-tauri/src/`：Windows 版窗口/托盘/热键/IPC（commands.rs、browser.rs、keepalive.rs 等）。
 
 ## 构建与 CI（仅作参考，本地禁止执行）

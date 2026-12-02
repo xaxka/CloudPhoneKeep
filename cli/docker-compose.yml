@@ -8,7 +8,7 @@
 #
 # 多账号：把下方服务块复制一份，改 服务名/CPK_ACCOUNT/
 #         data 目录/端口映射 —— 每个账号独立容器、独立 Profile、独立恢复。
-#         平台三态：CPK_PLATFORM 环境变量直接指定（mobile/unicom，启动即加载，
+#         平台三态：CPK_PLATFORM 环境变量直接指定（mobile/unicom/挂机节点 tianyi/migu/starrail，启动即加载，
 #         免开控制页选择）；留空则控制页「设置→平台」选择后加载。
 #
 # 不想本地构建：注释掉 build:，直接用 GHCR 镜像
@@ -34,7 +34,7 @@ services:
     # oom_score_adj: 500            # 可选：内存吃紧时优先牺牲本容器而不是宿主关键服务
     environment:
       CPK_ACCOUNT: "138xxxx1234"    # 账号标识（决定 Profile 目录名，建议手机号）
-      CPK_PLATFORM: "mobile"        # 启动平台（mobile=移动 / unicom=联通）；删除此行则留空，控制页「设置→平台」选择后加载
+      CPK_PLATFORM: "mobile"        # 启动平台（mobile=移动 / unicom=联通 / tianyi=天翼云游戏 / migu=咪咕游戏 / starrail=云星穹铁道，挂机节点走通用保活）；删除此行则留空，控制页「设置→平台」选择后加载
       TZ: Asia/Shanghai
       # —— 可选调优（默认即可）——
       # CPK_URL: "https://cloudphoneh5.buy.139.com"   # 覆盖平台默认入口

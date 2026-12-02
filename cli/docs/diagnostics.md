@@ -22,7 +22,7 @@ curl http://127.0.0.1:8088/healthz
 | `page` | 页面健康 | `ok` / `loading` / `nav-error` / `not-installed` 等 |
 | `pageUrl` | 当前页面 URL | `chrome-error://` 前缀 = 导航失败（见下） |
 | `title` | 页面标题 | 采样周期回读；确认页面身份 |
-| `platform` / `platformLabel` | 当前平台 | `mobile` / `unicom`；空 = 待机待选 |
+| `platform` / `platformLabel` | 当前平台 | `mobile` / `unicom` / `tianyi`（天翼云游戏）/ `migu`（咪咕游戏）/ `starrail`（云星穹铁道，挂机节点）/ `custom`（CPK_URL 启动）；空 = 待机待选 |
 | `homeUri` / `vw` / `vh` | 平台首页与视口 | 平台切换后即刻更新 |
 | `account` | 账号标识 | 数据目录 `profile-<account>` 对应 |
 | `version` | 引擎版本 | 与 Windows 版对齐版本号 |

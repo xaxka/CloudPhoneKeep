@@ -16,8 +16,10 @@
 | **Windows 版** [`src-tauri/`](src-tauri/README.md) | Tauri 2 + WebView2 + Rust | 单文件便携 exe，图形界面，多开多实例 |
 | **CLI 版** [`cli/`](cli/README.md) | chrome-headless-shell + CDP + Rust | Linux 服务器，Docker / 裸机，一实例一账号 |
 
-支持平台：移动云手机（`cloudphoneh5.buy.139.com`）与联通云手机（`uphone.wo-adv.cn`），
-另支持**任意自定义 URL**（通用保活：心跳 + 空闲鼠标模拟，不点站点弹窗——
+支持平台：移动云手机（`cloudphoneh5.buy.139.com`）、联通云手机（`uphone.wo-adv.cn`），
+以及**挂机节点**——天翼云游戏（`h5.play.cn`）、咪咕游戏（`www.migufun.com`）、
+云星穹铁道（`sr.mihoyo.com/cloud/`，云游戏网页版通用保活：心跳 + 空闲鼠标模拟 +
+路由留痕，弹出新窗口自动收编为页内跳转）；另支持**任意自定义 URL**（同走通用保活——
 Windows 设置窗口选「自定义 URL」填地址；CLI/Docker 配 `CPK_URL`）。
 每个账号独立选择平台，保活规则明细见 [shared/docs/keepalive-rules.md](shared/docs/keepalive-rules.md)。
 
@@ -40,7 +42,7 @@ docker run -d --name cpk -v cpk:/data -p 127.0.0.1:8088:8088 \
   ghcr.io/xaxka/cloudphonekeep:latest
 ```
 
-1. 浏览器打开 `http://127.0.0.1:8088/`，「设置 → 平台」选移动/联通 → 引擎加载页面（约 10 秒）
+1. 浏览器打开 `http://127.0.0.1:8088/`，「设置 → 平台」选平台（移动/联通/挂机节点）→ 引擎加载页面（约 10 秒）
 2. 在控制页的全屏实时画面里完成首次登录（触摸/鼠标/键盘/剪贴板输入全覆盖）；
    登录态持久化在 volume，之后自动保活
 3. 健康检查：`curl http://127.0.0.1:8088/healthz`
