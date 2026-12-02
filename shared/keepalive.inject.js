@@ -14,8 +14,9 @@
   //                     Linux 无可见光标，恒替换为空串且 customCursor=false）
   //
   // 平台差异全部收敛为 CFG 开关（其余逻辑双端 100% 一致）：
-  //  0) CFG.platform 分支：mobile 移动 139 / unicom 联通 / custom 自定义
-  //     URL 通用保活（不点弹窗不检测退出，规则明细见 shared/docs/
+  //  0) CFG.platform 分支：mobile 移动 139 / unicom 联通为站点特定规则；
+  //     其余（custom 自定义 URL 与 tianyi/migu/starrail 挂机节点）一律走
+  //     通用保活（不点弹窗不检测退出，规则明细见 shared/docs/
   //     keepalive-rules.md）；改动平台分支必须配 cli/tests/popup_decide.js 用例
   //  1) CFG.pageTimer：true = 页内 setInterval 1 秒驱动（Windows 窗口可见态；
   //     隐藏/最小化时仍由 Rust 看门狗 eval __CPK_TICK__ 接管）；false = 完全
@@ -30,6 +31,11 @@
   window.__CPK_INSTALLED__ = true;
   var CFG = __CPK_CFG__;
   var PORT = CFG.port, SLOT = CFG.slot;
+  // 通用保活平台判定（无站点特定规则）：custom 自定义 URL + 挂机节点
+  // （tianyi/migu/starrail 云游戏网页版）——不点弹窗不检测退出，只做
+  // 心跳上报/空闲鼠标模拟/路由留痕（规则见 shared/docs/keepalive-rules.md）。
+  // 新挂机节点无需改本文件：平台未列入站点特定名单即自动走通用保活。
+  var GENERIC = (CFG.platform !== 'mobile' && CFG.platform !== 'unicom');
 
   // ===== 统一触摸环境（关键修复：重载后鼠标点不动云机）=====
   // 页面 app.js 的逻辑：'ontouchstart' in window 为 false 时才懒加载自带的
@@ -499,10 +505,11 @@
         send('expired');
       }
     }
-    // custom（自定义 URL 通用保活）：无退出/到期检测——退出与到期特征是
-    // 移动/联通站点特定的（#tabbar / .title-bar / 「知道了」），对任意 URL
-    // 无从判定，宁可不检测也不误报误点；页面是否健康由宿主看门狗
-    // （心跳超时）与 CLI 引擎 chrome-error 检测兜底
+    // 通用保活平台（custom 自定义 URL + tianyi/migu/starrail 挂机节点）：
+    // 无退出/到期检测——退出与到期特征是移动/联通站点特定的（#tabbar /
+    // .title-bar / 「知道了」），对通用平台无从判定，宁可不检测也不误报
+    // 误点；页面是否健康由宿主看门狗（心跳超时）与 CLI 引擎 chrome-error
+    // 检测兜底
   }
 
   // ===== runTimer 语义（原版 5000ms）：保活动作 =====
@@ -640,13 +647,13 @@
         }
         hits.push('title-bar:' + (vis(q('.title-bar')) ? 1 : 0));
       }
-      // custom（自定义 URL 通用保活）：不检测不点击任何站点弹窗——任意 URL
-      // 的弹窗语义无从判定（哪颗按钮是「重连」哪颗是「退出」），通用版规则
-      // 只做与站点无关的保活：心跳上报（下方向宿主证明页面活着）、空闲鼠标
-      // 模拟（防空闲会话回收，见下方共用块）、路由 nav 留痕（改版排查线索）、
-      // readyState/空白页检查（15 秒档）。页面异常由宿主看门狗与 CLI 引擎
-      // chrome-error 检测兜底。站点特定规则将来要加：在本文件加 custom 分支
-      // + popup_decide.js 加用例（见 cli/tests/README.md）。
+      // 通用保活平台（custom 自定义 URL + 挂机节点）：不检测不点击任何站点
+      // 弹窗——通用平台的弹窗语义无从判定（哪颗按钮是「重连」哪颗是「退出」），
+      // 通用版规则只做与站点无关的保活：心跳上报（下方向宿主证明页面活着）、
+      // 空闲鼠标模拟（防空闲会话回收，见下方共用块）、路由 nav 留痕（改版
+      // 排查线索）、readyState/空白页检查（15 秒档）。页面异常由宿主看门狗
+      // 与 CLI 引擎 chrome-error 检测兜底。站点特定规则将来要加：在本文件加
+      // 平台分支 + popup_decide.js 加用例（见 cli/tests/README.md）。
 
       // 状态上报
       if (exitedNow) {
@@ -666,15 +673,14 @@
         if (state.ticks % 20 === 1) {
           var all0 = true;
           for (var hi = 0; hi < hits.length; hi++){ if (/:[1-9][0-9]*$/.test(hits[hi])) { all0 = false; break; } }
-          // custom 无选择器：hits 恒空属正常（无站点规则可命中），不能按
-          // 「全 0 疑似改版」解读——归入 30 分钟存活节拍，verdict 恒空
-          var isCustom = CFG.platform === 'custom';
-          var ctx = isCustom ? '自定义URL(无选择器,hits恒空属正常)'
+          // 通用保活平台无选择器：hits 恒空属正常（无站点规则可命中），
+          // 不能按「全 0 疑似改版」解读——归入 30 分钟存活节拍，verdict 恒空
+          var ctx = GENERIC ? '通用保活(无选择器,hits恒空属正常)'
                   : (IS_FRAME ? 'iframe手机画面(选择器属外层页面,全0恒正常)'
                   : (inPhoneRoute() ? '云机内(无弹窗无待点按钮,全0正常)'
                   : (onHomeRoute() ? '首页' : ('路由' + (routeOf() || '/') + '(未识别)'))));
-          var verdict = (!isCustom && all0 && !IS_FRAME && !inPhoneRoute()) ? ' 全0即疑似改版' : '';
-          var quiet = all0 && (isCustom || IS_FRAME || inPhoneRoute());
+          var verdict = (!GENERIC && all0 && !IS_FRAME && !inPhoneRoute()) ? ' 全0即疑似改版' : '';
+          var quiet = all0 && (GENERIC || IS_FRAME || inPhoneRoute());
           if (!quiet || state.ticks % 360 === 1) {
             diag('beat', 'tick=' + state.ticks + ' url=' + (location.pathname + location.hash).slice(0, 90) +
                  ' platform=' + CFG.platform + ' 上下文=' + ctx + ' hits=[' + hits.join(',') + ']' + verdict + routeSampleOnce());
