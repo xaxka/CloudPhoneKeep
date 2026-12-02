@@ -19,9 +19,10 @@
 //!                            maxFrameRate 参数无效）
 //!  - POST /quality           运行时 JPEG 画质 10..90（cast 活动时重建即刻生效）
 //!  - POST /scale             运行时采集分辨率百分比 30..100（<100 编码前缩小）
-//!  - POST /platform          平台选择/切换（mobile/unicom；打开控制页时首选，
+//!  - POST /platform          平台选择/切换（预设平台；打开控制页时首选，
 //!                            之后可随时切换：换首页/视口/保活脚本，云机实例自动
-//!                            重启，Profile 保留双平台登录态）
+//!                            重启，Profile 保留各平台登录态；custom 无默认 URL
+//!                            不可切换，走 CPK_URL 启动）
 //!  - POST /tap /swipe /key /nav /reload  控制端点（token 可选保护；兼容保留）
 //!
 //!  说明：控制端点经 channel 由引擎线程用 CDP Input 域执行 = 内核级触摸模拟，
@@ -555,7 +556,8 @@ fn route(
             }
         }
         "/platform" => {
-            // 平台运行时切换：mobile/unicom（HTTP 层校验）。引擎更新共享状态后
+            // 平台运行时切换（HTTP 层校验：预设表内且有默认 URL——custom 无默认
+            // URL 不可经此处切换，须配 CPK_URL 启动）。引擎更新共享状态后
             // 重启云机实例（新视口/新保活脚本 CFG/新首页导航）
             let p = req
                 .query
@@ -563,11 +565,13 @@ fn route(
                 .or_else(|| req.form.get("value"))
                 .cloned()
                 .unwrap_or_default();
-            if !matches!(p.as_str(), "mobile" | "unicom") {
+            let preset_ok = cloudphonekeep_shared::platform::find(&p)
+                .map_or(false, |pre| !pre.web_uri.is_empty());
+            if !preset_ok {
                 return (
                     400,
                     "text/plain; charset=utf-8".into(),
-                    b"value must be mobile/unicom".to_vec(),
+                    b"value must be a preset platform (mobile/unicom/tianyi/migu/starrail)".to_vec(),
                 );
             }
             control_void(ctrl, move |reply| ControlRequest::SetPlatform { platform: p, reply })
@@ -1288,6 +1292,18 @@ mod tests {
             "POST /platform HTTP/1.1\r\nHost: x\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 12\r\nConnection: close\r\n\r\nvalue=unicom",
         );
         assert_eq!(st, 500);
+        // 挂机节点：预设有默认 URL，可运行时切换（引擎不可用 → 500，已过校验）
+        let (st, _) = http(
+            port,
+            "POST /platform HTTP/1.1\r\nHost: x\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 13\r\nConnection: close\r\n\r\nvalue=tianyi",
+        );
+        assert_eq!(st, 500);
+        // custom 无默认 URL：不可经 /platform 切换（须配 CPK_URL 启动）→ 400
+        let (st, _) = http(
+            port,
+            "POST /platform HTTP/1.1\r\nHost: x\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 13\r\nConnection: close\r\n\r\nvalue=custom",
+        );
+        assert_eq!(st, 400);
         // token 保护与其它控制端点同策略
         let (port2, _shared2, _tx2) = start_server("s3cret");
         let (st2, _) = http(
@@ -1300,6 +1316,9 @@ mod tests {
         assert_eq!(st3, 200);
         assert!(body3.contains("id=\"psel\""), "控制页缺平台选择器");
         assert!(body3.contains(">联通云手机</option>"), "控制页缺联通选项");
+        assert!(body3.contains(">天翼云游戏</option>"), "控制页缺天翼云游戏选项");
+        assert!(body3.contains(">咪咕游戏</option>"), "控制页缺咪咕游戏选项");
+        assert!(body3.contains(">云星穹铁道</option>"), "控制页缺云星穹铁道选项");
         assert!(body3.contains("选择平台…</option>"), "控制页缺留空占位项");
         assert!(body3.contains("syncPlatSel"), "控制页缺平台同步逻辑");
         assert!(body3.contains("/platform"), "控制页缺平台切换接线");

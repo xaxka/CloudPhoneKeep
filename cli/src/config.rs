@@ -1,7 +1,10 @@
 //! 环境变量配置（一个容器 = 一个账号，裸机亦可直跑）。
 //! 字段语义与 Tauri 版 src-tauri/src/config.rs 的 SlotConfig/platforms 对齐：
-//!   mobile  → https://cloudphoneh5.buy.139.com       414×896
-//!   unicom  → https://uphone.wo-adv.cn/cloudphone/#/home  405×720
+//!   mobile    → https://cloudphoneh5.buy.139.com       414×896
+//!   unicom    → https://uphone.wo-adv.cn/cloudphone/#/home  405×720
+//!   tianyi    → https://h5.play.cn/                   414×896（挂机节点）
+//!   migu      → https://www.migufun.com/               414×896（挂机节点）
+//!   starrail  → https://sr.mihoyo.com/cloud/           1280×720（挂机节点）
 //! 平台预设常量与查表函数的唯一源在 shared（cloudphonekeep-shared::platform），
 //! 此处再导出保持全仓调用点（engine.rs 等 `config::PLATFORM_*`）零改动。
 
@@ -134,14 +137,15 @@ impl Config {
         //      （v1.12.2 前误标 mobile——对非 139 站点会启用 139 特定的弹窗
         //      点击/退出检测，无对应 DOM 虽无实害，但语义错：任意 URL 应走
         //      通用规则：心跳 + 空闲鼠标模拟 + 路由留痕，不点任何站点按钮）
-        //   ② CPK_PLATFORM=mobile/unicom 显式 → 自动启动该平台（环境变量
-        //      直达：compose/CLI 部署免开控制页选择；非法值忽略走待机，
-        //      不会静默起错平台）。custom 不在此列：无默认 URL，必须配 CPK_URL
+        //   ② CPK_PLATFORM=mobile/unicom/挂机节点（tianyi/migu/starrail）显式
+        //      → 自动启动该平台（环境变量直达：compose/CLI 部署免开控制页选择；
+        //      非法值忽略走待机，不会静默起错平台）。custom 不在此列：无默认
+        //      URL，必须配 CPK_URL
         //   ③ 两者都无 → 平台留空待机（控制页「设置→平台」选择后启动）。
-        //      Profile 保留双平台登录态，切回已登过的平台无需重登
+        //      Profile 保留各平台登录态，切回已登过的平台无需重登
         let explicit_url = envs("CPK_URL");
         let platform_env = envs("CPK_PLATFORM")
-            .filter(|p| p == "mobile" || p == "unicom");
+            .filter(|p| platform_profile(p).map_or(false, |(_, u, _, _)| !u.is_empty()));
         let (platform, platform_label, default_url, w, h) = if let Some(u) = &explicit_url {
             (
                 "custom".to_string(),
@@ -314,6 +318,27 @@ mod tests {
         let cfg = Config::from_env();
         assert_eq!(cfg.platform, "mobile", "CPK_PLATFORM=mobile 应自动启动");
         assert_eq!(cfg.url, "https://cloudphoneh5.buy.139.com");
+        // 挂机节点显式 → 启动（预设 URL + 预设视口；通用保活语义在注入脚本）
+        std::env::set_var("CPK_PLATFORM", "tianyi");
+        let cfg = Config::from_env();
+        assert_eq!(cfg.platform, "tianyi", "CPK_PLATFORM=tianyi 应自动启动天翼云游戏");
+        assert_eq!(cfg.platform_label, "天翼云游戏");
+        assert_eq!(cfg.url, "https://h5.play.cn/");
+        assert_eq!((cfg.width, cfg.height), (414, 896), "天翼默认视口应为预设值");
+        std::env::set_var("CPK_PLATFORM", "migu");
+        let cfg = Config::from_env();
+        assert_eq!(cfg.platform, "migu", "CPK_PLATFORM=migu 应自动启动咪咕游戏");
+        assert_eq!(cfg.url, "https://www.migufun.com/");
+        assert_eq!((cfg.width, cfg.height), (414, 896));
+        std::env::set_var("CPK_PLATFORM", "starrail");
+        let cfg = Config::from_env();
+        assert_eq!(cfg.platform, "starrail", "CPK_PLATFORM=starrail 应自动启动云星穹铁道");
+        assert_eq!(cfg.url, "https://sr.mihoyo.com/cloud/");
+        assert_eq!((cfg.width, cfg.height), (1280, 720), "星穹铁道默认横屏视口");
+        // custom 无默认 URL：CPK_PLATFORM=custom 不自动启动（必须配 CPK_URL）
+        std::env::set_var("CPK_PLATFORM", "custom");
+        let cfg = Config::from_env();
+        assert_eq!(cfg.platform, "", "CPK_PLATFORM=custom 无默认 URL，应忽略走待机");
 
         // bool/int 解析健壮性：非数字回默认、越界截断
         std::env::set_var("CPK_PLATFORM", "mobile");

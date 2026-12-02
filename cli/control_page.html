@@ -104,6 +104,9 @@ padding-bottom:calc(14px + env(safe-area-inset-bottom))}
 <option value="">选择平台…</option>
 <option value="mobile">移动云手机</option>
 <option value="unicom">联通云手机</option>
+<option value="tianyi">天翼云游戏（挂机）</option>
+<option value="migu">咪咕游戏（挂机）</option>
+<option value="starrail">云星穹铁道（挂机）</option>
 </select>
 </div>
 <div class="row">
@@ -205,12 +208,12 @@ syncPlatSel(j.platform);
 // 自动开流——「选择好了再加载页面」
 if(!HLTH.platform){
 if(live.mode!=='idle-plat'){stopLive();live.mode='idle-plat';
-ov('请选择云手机平台','菜单/侧栏 → 设置 → 平台 → 移动/联通')}
+ov('请选择云手机平台','菜单/侧栏 → 设置 → 平台 → 选择保活平台')}
 }else if(live.mode==='idle-plat'){ov(null);startLive()}
 // 首次 poll 决定是否开流（引擎待机时不自寻 500）
 if(live.mode==='none'){
 if(HLTH.platform){startLive()}
-else{live.mode='idle-plat';ov('请选择云手机平台','菜单/侧栏 → 设置 → 平台 → 移动/联通')}}
+else{live.mode='idle-plat';ov('请选择云手机平台','菜单/侧栏 → 设置 → 平台 → 选择保活平台')}}
 }).catch(function(){document.getElementById('pdot').className='bad'});
 }
 poll();setInterval(poll,3000);
@@ -271,10 +274,13 @@ var syncSSel=bindCastSel('sssel','/scale','scale','采集分辨率',function(v){
 var PLSEL=document.getElementById('psel');
 function syncPlatSel(p){
 if(!p||PLSEL._t)return;
-PLSEL.value=(p==='unicom')?'unicom':(p==='mobile'?'mobile':'');
+// 选项存在则直选（含挂机节点）；未知平台（如 custom 由 CPK_URL 启动）回落留空
+var has=Array.prototype.some.call(PLSEL.options,function(o){return o.value===p});
+PLSEL.value=has?p:'';
 }
 var PLTAP=false;
-function platLabel(v){return v==='unicom'?'联通云手机':'移动云手机'}
+var PLAT_LABELS={mobile:'移动云手机',unicom:'联通云手机',tianyi:'天翼云游戏',migu:'咪咕游戏',starrail:'云星穹铁道'};
+function platLabel(v){return PLAT_LABELS[v]||v}
 function wantPlatform(v,silent){
 if(PLTAP)return;PLTAP=true;
 post('/platform','value='+v).then(function(){PLTAP=false;
@@ -283,7 +289,7 @@ if(!silent)ping('已选择 '+platLabel(v)+'，云机启动中（约 10 秒）',5
 }
 PLSEL.addEventListener('change',function(){
 var v=this.value;this._t=1;this.blur();
-if(!v){ping('请选择移动云手机或联通云手机');syncPlatSel(HLTH.platform);return}
+if(!v){ping('请选择保活平台');syncPlatSel(HLTH.platform);return}
 wantPlatform(v,false);
 });
 
