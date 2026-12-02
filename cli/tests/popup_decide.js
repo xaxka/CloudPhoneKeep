@@ -19,6 +19,8 @@
  *   unknown                      —— 未知弹窗不盲点，miss 留痕，不满 36 拍不重载
  *   redact                       —— 注入留痕 URL 的 token= 打码为 ***
  *   hometab                      —— #tabbar 退出检测 → 自动重进 3 次后达上限停止
+ *   tianyi 弹窗收编              —— window.open / target=_blank 收编为页内跳转，
+ *                                   不新增 page target（天翼云游戏点开游戏是弹窗）
  *
  * 用法：node cli/tests/popup_decide.js   （CPK_SHELL 指定 chrome-headless-shell）
  */
@@ -331,6 +333,76 @@ async function main() {
       : fail('custom 平台', `dialog=${s2.hasDialog} tabbar=${s2.hasTabbar} clicked=${JSON.stringify(s2.clicked)} noDetect=${noDetect} alive=${alive}`,
              { drain: s2.d });
     try { proc2.kill(); } catch (e) {}
+  }
+
+  // —— 9. 挂机节点（tianyi）：弹出新窗口收编为页内跳转 ——
+  // 背景：天翼云游戏 h5.play.cn 点开游戏是 window.open 新弹窗口，新 target
+  // 不在注入范围（心跳/画面流/操控全部脱管）。通用保活平台应把 window.open
+  // 与 target=_blank 链接一律收编为当前页跳转：同步留痕 + 页面落地 + 不新增
+  // page target。CFG.platform 注入时定死，tianyi 用例需独立 Chrome 实例。
+  {
+    const CDP3 = CDP_PORT + 2;
+    const udd3 = '/tmp/cpk-popup-test-tianyi';
+    fs.rmSync(udd3, { recursive: true, force: true });
+    const proc3 = spawn(SHELL, [...FLAGS, `--remote-debugging-port=${CDP3}`, `--user-data-dir=${udd3}`, 'about:blank'], { stdio: 'ignore' });
+    await waitPort(CDP3);
+    const cdp3 = await Cdp.connect(CDP3);
+    cdp3.start();
+    const t3 = await cdp3.call('Target.createTarget', { url: 'about:blank' });
+    const sid3 = (await cdp3.call('Target.attachToTarget', { targetId: t3.targetId, flatten: true })).sessionId;
+    await cdp3.call('Page.enable', {}, sid3);
+    await cdp3.call('Runtime.enable', {}, sid3);
+    await cdp3.call('Emulation.setUserAgentOverride', { userAgent: UA, platform: 'Linux armv8l' }, sid3);
+    const cfg3 = { ...cfg, platform: 'tianyi' };
+    const js3 = fs.readFileSync(path.join(SHARED, 'keepalive.inject.js'), 'utf8')
+      .replace(/__CPK_CFG__;/, JSON.stringify(cfg3) + ';').replace(/__CPK_CURSOR__/g, '');
+    await cdp3.call('Page.addScriptToEvaluateOnNewDocument', { source: js3, runImmediately: true }, sid3);
+
+    const pageTargets = async () =>
+      ((await cdp3.call('Target.getTargets', {})).targetInfos || []).filter(t => t.type === 'page').length;
+    // ① window.open(非空 URL)：收编为当前页导航（同步取 drain 留痕——导航后旧
+    //    文档缓冲即失，桩对象 close/focus 调用不抛错在页内一并校验）
+    await cdp3.call('Page.navigate', { url: `${BASE}?r=101#popopen` }, sid3);
+    await sleep(800);
+    const beforeOpen = await pageTargets();
+    const openShim = JSON.parse((await cdp3.eval(
+      `(function(){
+         var w = window.open(${JSON.stringify(`${BASE}?r=102#popopen-landed`)});
+         var d = (window.__CPK_DRAIN__ && window.__CPK_DRAIN__()) || [];
+         return JSON.stringify({
+           stub: !!(w && typeof w.close === 'function' && typeof w.focus === 'function'),
+           shim: d.some(e => e.l === 'sys' && String(e.m).indexOf('window.open 弹窗收编') >= 0)
+         });
+       })()`, sid3)).value || '{}');
+    await sleep(800);
+    const openNav = await cdp3.eval('(location.hash||"").indexOf("popopen-landed")>=0', sid3);
+    const afterOpen = await pageTargets();
+    // ② target=_blank 链接：捕获阶段摘 target，点击后页内导航不新开窗口
+    await cdp3.call('Page.navigate', { url: `${BASE}?r=103#blanklink` }, sid3);
+    await sleep(800);
+    const linkPre = await cdp3.eval(
+      `(function(){ var a = document.getElementById('cpk-blank-link'); return !!(a && a.target === '_blank'); })()`, sid3);
+    const linkShim = JSON.parse((await cdp3.eval(
+      `(function(){
+         var a = document.getElementById('cpk-blank-link');
+         a.click();
+         var d = (window.__CPK_DRAIN__ && window.__CPK_DRAIN__()) || [];
+         return JSON.stringify({
+           targetGone: a.target !== '_blank',
+           shim: d.some(e => e.l === 'sys' && String(e.m).indexOf('target=_blank 链接收编') >= 0)
+         });
+       })()`, sid3)).value || '{}');
+    await sleep(800);
+    const linkNav = await cdp3.eval('(location.hash||"").indexOf("blanklink-after")>=0', sid3);
+    const afterLink = await pageTargets();
+    (openShim.stub && openShim.shim && openNav.value === true && afterOpen === beforeOpen
+      && linkPre.value === true && linkShim.targetGone && linkShim.shim
+      && linkNav.value === true && afterLink === beforeOpen)
+      ? pass('挂机节点(tianyi) → window.open/target=_blank 弹窗收编为页内跳转，不新增 page target')
+      : fail('挂机节点弹窗收编',
+          `stub=${openShim.stub} openShim=${openShim.shim} openNav=${openNav.value} targets=${beforeOpen}->${afterOpen} ` +
+          `linkPre=${linkPre.value} targetGone=${linkShim.targetGone} linkShim=${linkShim.shim} linkNav=${linkNav.value} targets2=${afterLink}`);
+    try { proc3.kill(); } catch (e) {}
   }
 
   srv.close();

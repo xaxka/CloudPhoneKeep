@@ -98,6 +98,13 @@ custom）。**只做与站点无关的保活，不做任何站点特定动作**�
 8. 挂机节点的预设 URL 与视口见 `shared/src/platform.rs`（天翼/咪咕竖屏
    H5 414×896，云星穹铁道横屏画面 1280×720）；分辨率仍可按端覆盖
    （CLI `CPK_WIDTH`/`CPK_HEIGHT`，Windows 设置窗口可改）
+9. **弹出新窗口收编为页内跳转**：天翼云游戏（h5.play.cn）点开游戏是
+   `window.open` 新弹窗口——新窗口不在保活脚本注入范围（CLI 端新 target
+   未注入、WebView2 端弹窗窗口无初始化脚本），心跳不上报即被看门狗误判
+   掉线，画面流/操控全部脱管。通用保活平台把 `window.open(非空 URL)` 与
+   `target="_blank"` 链接一律收编为当前页跳转（捕获阶段摘 target），
+   保活脚本随文档导航自动重装，心跳/画面/操控连续；`window.open` 返回
+   桩对象兜住 `w.focus()`/`w.close()` 不抛错。移动/联通不受影响
 
 要给某个具体站点加专属规则：在 `shared/keepalive.inject.js` 的
 `stopCheck`/`actionTick` 加分支 + `popup_decide.js` 加用例（回归保障）。

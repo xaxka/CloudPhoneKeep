@@ -37,6 +37,41 @@
   // 新挂机节点无需改本文件：平台未列入站点特定名单即自动走通用保活。
   var GENERIC = (CFG.platform !== 'mobile' && CFG.platform !== 'unicom');
 
+  // ===== 通用保活平台：弹出新窗口收编为页内跳转 =====
+  // 挂机节点（天翼云游戏 h5.play.cn）点开游戏是 window.open 新弹窗口：
+  // 新窗口不在保活脚本注入范围（CLI 端是新 target，未注入脚本——心跳不上报
+  // 会被看门狗误判掉线，画面流/触摸操控也全部脱管；WebView2 端弹窗窗口无
+  // 初始化脚本，同样脱管）。收编为当前页跳转：保活脚本在该文档导航后自动
+  // 重装（addScriptToEvaluateOnNewDocument / AddScriptToExecuteOnDocument-
+  // Created 都按目标生效），心跳/画面流/操控连续；返回桩窗口兜住常见的
+  // w.focus()/w.close() 调用不抛错。仅通用平台启用：移动/联通站点行为
+  // 保持原样（忠实还原原版语义，二者不使用弹窗开游戏）。
+  if (GENERIC) {
+    var __cpkNativeOpen = window.open;
+    window.open = function(u){
+      try {
+        if (u && typeof u === 'string' && u.trim()) {
+          diag('sys', 'window.open 弹窗收编为页内跳转: ' + safeUrl(u).slice(0, 160));
+          location.href = u;
+          return { closed: false, close: function(){}, focus: function(){},
+                   postMessage: function(){}, print: function(){} };
+        }
+      } catch(e) {}
+      return __cpkNativeOpen.apply(window, arguments);
+    };
+    // target=_blank 链接同策略：捕获阶段（页面自身监听之前）摘掉 target，
+    // 默认动作变为页内导航
+    document.addEventListener('click', function(ev){
+      try {
+        var t = ev.target, a = (t && t.closest) ? t.closest('a[target="_blank"]') : null;
+        if (a) {
+          a.removeAttribute('target');
+          diag('sys', 'target=_blank 链接收编为页内跳转: ' + safeUrl(a.href).slice(0, 160));
+        }
+      } catch(e) {}
+    }, true);
+  }
+
   // ===== 统一触摸环境（关键修复：重载后鼠标点不动云机）=====
   // 页面 app.js 的逻辑：'ontouchstart' in window 为 false 时才懒加载自带的
   // 鼠标→触摸 polyfill，且该 chunk 只在部分路由加载。桌面 WebView2 里

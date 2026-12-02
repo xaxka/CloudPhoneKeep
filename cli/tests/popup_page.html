@@ -26,6 +26,16 @@ else if (h.indexOf('reconnect') >= 0) showDialog('连接超时', '点击重连')
 else if (h.indexOf('know') >= 0)     showDialog('时间已到期', '知道了');
 else if (h.indexOf('enterbtn') >= 0) showDialog('点击进入云机', '进入云机');
 if (h.indexOf('hometab') >= 0) document.getElementById('tabbar').style.display = 'block';
+// 弹窗收编用例（popup_decide.js 用例 9）：target=_blank 链接——通用保活平台
+// 应在捕获阶段摘掉 target，点击后页内导航而非新开窗口
+if (h.indexOf('blanklink') >= 0) {
+  var a = document.createElement('a');
+  a.id = 'cpk-blank-link';
+  a.target = '_blank';
+  a.href = '?r=1#blanklink-after';
+  a.textContent = 'blank 链接';
+  document.body.appendChild(a);
+}
 </script>
 </body>
 </html>
