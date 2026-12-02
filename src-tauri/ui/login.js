@@ -27,6 +27,11 @@
   var PRESETS = {
     mobile: { width: 414, height: 896, url: "https://cloudphoneh5.buy.139.com" },
     unicom: { width: 405, height: 720, url: "https://uphone.wo-adv.cn/cloudphone/#/home" },
+    // 挂机节点（云游戏网页版，通用保活）：预设 URL/视口，与 custom 同走
+    // 通用规则（心跳 + 空闲鼠标模拟 + 路由留痕，不识别不点击站点弹窗）
+    tianyi: { width: 414, height: 896, url: "https://h5.play.cn/" },
+    migu: { width: 414, height: 896, url: "https://www.migufun.com/" },
+    starrail: { width: 1280, height: 720, url: "https://sr.mihoyo.com/cloud/" },
     // 自定义 URL（通用保活）：地址必填（界面校验），保活走通用规则
     // （心跳 + 空闲鼠标模拟 + 路由留痕，不识别不点击站点弹窗）
     custom: { width: 414, height: 896, url: "" }
